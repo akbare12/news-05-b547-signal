@@ -15,6 +15,12 @@ INK = (24, 28, 36); PAPER = (247, 243, 233); CREAM = (252, 249, 240)
 NAVY = (13, 42, 58); TEAL = (10, 92, 96); RED = (190, 32, 40); GOLD = (216, 154, 32)
 GREY = (96, 102, 112); LINE = (205, 198, 180)
 img = Image.new("RGB", (W, H), PAPER); d = ImageDraw.Draw(img, "RGBA")
+# geometry variant switches (defaults = shipped layout)
+V_MAST = os.environ.get("V_MAST", "dark"); V_KPI = os.environ.get("V_KPI", "dark")
+V_ALSO = os.environ.get("V_ALSO", "light"); V_MAP = os.environ.get("V_MAP", "top")
+V_TICKER = os.environ.get("V_TICKER", "red"); V_FOOT = os.environ.get("V_FOOT", "dark")
+V_WIDE = os.environ.get("V_WIDE", "right"); V_RAIL = os.environ.get("V_RAIL", "left")
+LX = 348 if V_RAIL == "left" else 12
 
 def wrap(text, font, width):
     words, lines, cur = text.split(), [], ""
@@ -156,31 +162,38 @@ def _scene_draw(x, y, w, h, kind):
             bx = x + 22 + i * ((w - 44) // 5)
             d.line([bx, y + 16, bx, gy - 2], fill=(120, 128, 138), width=3)
         d.arc([cx - 30, gy - 26, cx + 30, gy + 22], 0, 180, fill=(255, 255, 255), width=4)
-# ---- Masthead (dark teal-navy) ----
-d.rectangle([0, 0, W, 94], fill=NAVY)
+# ---- Masthead (dark teal-navy, or light variant) ----
+MAST_BG = NAVY if V_MAST == "dark" else (250, 244, 224)
+MAST_FG = (255, 255, 255) if V_MAST == "dark" else NAVY
+MAST_SUB = (200, 218, 228) if V_MAST == "dark" else GREY
+MAST_ACC = (255, 214, 130) if V_MAST == "dark" else RED
+d.rectangle([0, 0, W, 94], fill=MAST_BG)
 d.rectangle([0, 94, W, 98], fill=GOLD)
-text(16, 14, "THE DAILY", F(COND, 17), (255, 214, 130))
-text(16, 36, "SIGNAL", F(COND, 17), (255, 214, 130))
-text(16, 62, "World edition", F(CONDR, 13), (190, 210, 220))
-text(W // 2 + 30, 46, "Saturday 5 December 2026", F(SERIF, 47), (255, 255, 255), "mm")
-text(W // 2 + 30, 80, "25 stories  ·  13 pictured  ·  every number labelled", F(CONDR, 15), (200, 218, 228), "mm")
+text(16, 14, "THE DAILY", F(COND, 17), MAST_ACC)
+text(16, 36, "SIGNAL", F(COND, 17), MAST_ACC)
+text(16, 62, "World edition", F(CONDR, 13), MAST_SUB)
+text(W // 2 + 30, 46, "Saturday 5 December 2026", F(SERIF, 47), MAST_FG, "mm")
+text(W // 2 + 30, 80, "25 stories  ·  13 pictured  ·  every number labelled", F(CONDR, 15), MAST_SUB, "mm")
 pill(918, 16, "NEWS IMAGE", RED)
-text(1008, 62, "5 DEC", F(COND, 20), (255, 214, 130), "ra")
+text(1008, 62, "5 DEC", F(COND, 20), MAST_ACC, "ra")
 # ---- Ticker ----
-d.rectangle([0, 98, W, 122], fill=RED)
+d.rectangle([0, 98, W, 122], fill=RED if V_TICKER == "red" else TEAL)
 text(14, 110, "LIVE WIRE  ▸  Kyiv barrage  ▸  Gambia votes with marbles  ▸  Fort Hood execution set  ▸  F-16 down off Oman  ▸  Bitcoin below $50k",
      F(BOLD, 13), (255, 255, 255), "lm")
 # ---- KPI strip (7 numbers, exact) ----
 KPIS = [("1.15M", "Gambia voters"), ("123", "drones on Kyiv"), ("25", "cruise missiles"),
         ("26", "dead, Fujian fire"), ("5 + ~30", "Reko Diq dead/hostages"),
         ("1961", "last US military execution"), ("3rd", "night over Riyadh")]
-d.rectangle([0, 122, W, 166], fill=(255, 251, 238))
+KPI_BG = (255, 251, 238) if V_KPI == "light" else (24, 30, 44)
+d.rectangle([0, 122, W, 166], fill=KPI_BG)
 kw = W / 7
 for i, (big, small) in enumerate(KPIS):
     x = i * kw
-    if i: d.line([x, 128, x, 160], fill=LINE, width=1)
-    text(x + kw / 2, 124, big, F(COND, 24), RED if i % 2 == 0 else TEAL, "ma")
-    text(x + kw / 2, 150, small, F(CONDR, 11 if len(small) < 24 else 9.5), GREY, "ma")
+    if i: d.line([x, 128, x, 160], fill=LINE if V_KPI == "light" else (70, 82, 104), width=1)
+    big_c = (RED if i % 2 == 0 else TEAL) if V_KPI == "light" else ((255, 214, 130) if i % 2 == 0 else (140, 220, 230))
+    text(x + kw / 2, 124, big, F(COND, 24), big_c, "ma")
+    text(x + kw / 2, 150, small, F(CONDR, 11 if len(small) < 24 else 9.5),
+         GREY if V_KPI == "light" else (190, 200, 214), "ma")
 d.line([0, 166, W, 166], fill=LINE, width=2)
 
 HEROES = [
@@ -222,10 +235,12 @@ def hero_card(x, y, w, h, story, wide=False):
     d.rounded_rectangle([x, y, x + w, y + h], 10, fill=CREAM, outline=LINE, width=2)
     sw = int(w * 0.42) if wide else w - 16
     sh = h - 16 if wide else 50
-    sx, sy = (x + w - sw - 8, y + 8) if wide else (x + 8, y + 8)
+    sx = (x + 8 if V_WIDE == "left" else x + w - sw - 8) if wide else (x + 8)
+    sy = y + 8
     scene(sx, sy, sw, sh, kind)
     num_badge(sx + 6, sy + 6, n)
-    tx = x + 14; tw = (w - sw - 34) if wide else (w - 28)
+    tx = (x + sw + 22) if (wide and V_WIDE == "left") else x + 14
+    tw = (w - sw - 34) if wide else (w - 28)
     ty = y + 12 if wide else y + sh + 16
     text(tx, ty, kick, F(BOLD, 11), TEAL); ty += 17
     ty = para(tx, ty, head, F(SERIF, 21 if wide else 17), tw, INK, lh=24 if wide else 20, max_lines=3)
@@ -236,9 +251,9 @@ def hero_card(x, y, w, h, story, wide=False):
     text(x + w - 12, y + h - 24, "wire + aggregator", F(CONDR, 11), GREY, "ra")
 
 # Hero geometry: wide Kyiv on top, Gambia + Fort Hood below (left column)
-hero_card(12, 174, 640, 158, HEROES[0], wide=True)
-hero_card(12, 340, 316, 188, HEROES[1])
-hero_card(336, 340, 316, 188, HEROES[2])
+hero_card(LX, 174, 640, 158, HEROES[0], wide=True)
+hero_card(LX, 340, 316, 188, HEROES[1])
+hero_card(LX + 324, 340, 316, 188, HEROES[2])
 
 def small_card(x, y, w, h, story):
     n, kick, status, kind, head, body = story
@@ -253,9 +268,10 @@ def small_card(x, y, w, h, story):
 
 for i, story in enumerate(CARDS):
     col, row = i % 2, i // 2
-    small_card(12 + col * 324, 536 + row * 88, 316, 84, story)
+    small_card(LX + col * 324, 536 + row * 88, 316, 84, story)
 # ---- Right rail: world map with numbered pins ----
-MX, MY, MW, MH = 664, 174, 348, 172
+MX, MW, MH = (12 if V_RAIL == "left" else 664), 348, 172
+MY = 806 if V_MAP == "bottom" else 174
 d.rounded_rectangle([MX, MY, MX + MW, MY + MH], 10, fill=(214, 232, 240), outline=LINE, width=2)
 text(MX + 12, MY + 8, "WHERE IT HAPPENED", F(BOLD, 12), NAVY)
 text(MX + MW - 12, MY + 8, "pins = story numbers", F(CONDR, 11), GREY, "ra")
@@ -305,29 +321,36 @@ ALSO = [
     (24, "AFRICA · 4 DEC", "CONFIRMED", "Tunisia migrants: 23 dead (4 Dec final)"),
     (25, "GULF", "CLAIM", "Hormuz cause disputed: friendly-fire claim vs SAM belief"),
 ]
-AY = 354
-d.rounded_rectangle([MX, AY, MX + MW, 978], 10, fill=(255, 248, 226), outline=LINE, width=2)
-text(MX + 14, AY + 10, "ALSO TODAY", F(COND, 21), NAVY)
+AY = 174 if V_MAP == "bottom" else 354
+ALSO_BG = (16, 34, 52) if V_ALSO == "dark" else (255, 248, 226)
+ALSO_FG = (245, 248, 250) if V_ALSO == "dark" else INK
+ALSO_KICK = (140, 210, 220) if V_ALSO == "dark" else TEAL
+ALSO_LINE = (52, 78, 102) if V_ALSO == "dark" else LINE
+d.rounded_rectangle([MX, AY, MX + MW, AY + 624], 10, fill=ALSO_BG, outline=LINE, width=2)
+text(MX + 14, AY + 10, "ALSO TODAY", F(COND, 21), (255, 214, 130) if V_ALSO == "dark" else NAVY)
 pill(MX + MW - 92, AY + 12, "14-25", TEAL)
 yy = AY + 42
 for n, kick, status, head in ALSO:
     num_badge(MX + 12, yy, n, bg=TEAL, r=11)
-    text(MX + 42, yy - 1, kick, F(BOLD, 9.5), TEAL)
+    text(MX + 42, yy - 1, kick, F(BOLD, 9.5), ALSO_KICK)
     pill(MX + MW - 108, yy - 2, status, STATUS_BG[status])
-    yy = para(MX + 42, yy + 13, head, F(BOLD, 12.5), MW - 104, INK, lh=14, max_lines=2)
+    yy = para(MX + 42, yy + 13, head, F(BOLD, 12.5), MW - 104, ALSO_FG, lh=14, max_lines=2)
     yy += 6
-    if n != 25: d.line([MX + 14, yy - 4, MX + MW - 14, yy - 4], fill=LINE, width=1)
+    if n != 25: d.line([MX + 14, yy - 4, MX + MW - 14, yy - 4], fill=ALSO_LINE, width=1)
 
 # ---- Footer: DATE CHECK + legend ----
-d.rectangle([0, 986, W, H], fill=NAVY)
+FOOT_BG = NAVY if V_FOOT == "dark" else (250, 244, 224)
+FOOT_FG = (255, 255, 255) if V_FOOT == "dark" else INK
+FOOT_SUB = (200, 218, 228) if V_FOOT == "dark" else GREY
+d.rectangle([0, 986, W, H], fill=FOOT_BG)
 text(14, 992, "DATE CHECK: Bolton, US jobs and Tunisia are 4 Dec finals, kept out of the leads.",
-     F(BOLD, 13), (255, 255, 255))
+     F(BOLD, 13), FOOT_FG)
 text(14, 1010, "Hormuz cause + Kaniv dam = CLAIM. Fort Hood = SCHEDULED, not yet carried out.",
-     F(CONDR, 12.5), (200, 218, 228))
+     F(CONDR, 12.5), FOOT_SUB)
 lx = 700
 for label in ["CONFIRMED", "REPORTED", "CLAIM", "SCHEDULED"]:
     lx = pill(lx, 996, label, STATUS_BG[label]) + 8
-text(1010, 1018, "Sources: wire + aggregator, cross-checked", F(CONDR, 11), (200, 218, 228), "ra")
+text(1010, 1018, "Sources: wire + aggregator, cross-checked", F(CONDR, 11), FOOT_SUB, "ra")
 
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "entry.png")
 img.save(out)
